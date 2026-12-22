@@ -1,0 +1,9 @@
+{
+  "agreed_with_customer": false,
+  "falsePraise": { "max": 0.05 },
+  "falseAlarm": { "max": 0.15 },
+  "cutOff": { "max": 0.05 },
+  "mixedWer": { "max": 0.15 },
+  "chatResponseMs": { "max": 1000 },
+  "attemptResponseMs": { "max": 2000 }
+}

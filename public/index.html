@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Honest Ear</title>
+  <link rel="stylesheet" href="/public/style.css">
+  <script type="module" src="/public/app.js"></script>
+</head>
+<body data-mode="tutor" data-scene="setup">
+  <header>
+    <h1>Honest Ear</h1>
+    <nav aria-label="Mode">
+      <button data-go="tutor" aria-pressed="true">Tutor</button>
+      <button data-go="rehearsal" aria-pressed="false">Rehearsal</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="tutor" aria-label="Tutor">
+      <div class="page">
+        <p id="hint">Ask how to say something in Spanish.</p>
+        <div id="lines" hidden>
+          <p class="label">Expected</p>
+          <p id="expected" class="line" lang="es"></p>
+          <p class="label">Heard</p>
+          <p id="heard" class="line" lang="es"></p>
+          <p id="verdict" role="status"></p>
+        </div>
+      </div>
+      <details id="ears">
+        <summary>What each ear heard</summary>
+        <dl>
+          <dt>Voice agent, which has just said the phrase itself</dt><dd id="primary" lang="es">Nothing yet</dd>
+          <dt>Second ear, listening for mistakes and never told the phrase</dt><dd id="second" lang="es">Nothing yet</dd>
+        </dl>
+      </details>
+    </section>
+
+    <section id="rehearsal" aria-label="Rehearsal" hidden>
+      <div class="stage">
+        <p id="scene" role="status">Describe the conversation you're dreading</p>
+        <p id="caption"></p>
+      </div>
+    </section>
+
+    <div id="controls">
+      <button id="call">Start talking</button>
+      <label id="patienceRow"><input type="checkbox" id="patience" checked> Take your time</label>
+      <p id="status" role="status"></p>
+    </div>
+
+    <ol id="log" aria-label="Transcript"></ol>
+  </main>
+</body>
+</html>

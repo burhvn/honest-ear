@@ -1,0 +1,56 @@
+/* An exercise book: ruled lines, blue ink, and a red pen for corrections. */
+:root {
+  --paper: #fbfcfe; --desk: #e9eef5; --ink: #1c2f5c; --soft: #5a6885; --rule: #c9d8ec;
+  --margin: #e79aa0; --red: #c0262d; --green: #1c7a4d; --amber: #8f5c00;
+  --hand: "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: var(--desk); color: var(--ink); font: 17px/1.5 "Avenir Next", "Segoe UI", system-ui, sans-serif; transition: background .5s, color .5s; }
+header, main { max-width: 760px; margin: 0 auto; padding: 20px; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-bottom: 0; }
+h1 { font-size: 20px; margin: 0; }
+p { margin: 0; }
+[hidden] { display: none !important; }
+
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+:focus-visible { outline: 3px solid #4f8be8; outline-offset: 2px; }
+nav button { padding: 8px 12px; border-bottom: 2px solid transparent; }
+nav button[aria-pressed=true] { border-color: currentColor; font-weight: 600; }
+
+.page { background: repeating-linear-gradient(transparent 0 47px, var(--rule) 47px 48px), var(--paper); border-radius: 4px; box-shadow: 0 1px 3px #1c2f5c33; min-height: 289px; padding: 0 24px 0 72px; position: relative; }
+.page::before { content: ""; position: absolute; inset: 0 auto 0 52px; border-left: 1px solid var(--margin); }
+.page p { line-height: 48px; }
+#hint { padding-top: 96px; font-size: 22px; }
+.label { font-size: 14px; color: var(--soft); padding-top: 0; }
+.line { font: 30px/48px var(--hand); min-height: 48px; }
+.line span { margin-right: .32em; display: inline-block; }
+.wrong, .extra { color: var(--red); text-decoration: line-through 2px; }
+.missing { color: var(--red); border-bottom: 2px solid var(--red); line-height: 34px; }
+.accent { color: var(--amber); }
+#verdict { font-weight: 600; font-size: 19px; }
+[data-kind=match] { color: var(--green); }
+[data-kind=mismatch] { color: var(--red); }
+[data-kind=unsure], [data-kind=incomplete] { color: var(--amber); }
+
+details { margin-top: 12px; font-size: 15px; color: var(--soft); }
+summary { cursor: pointer; padding: 6px 0; }
+dl { margin: 4px 0 0; } dd { margin: 0 0 10px; color: var(--ink); font-size: 17px; }
+
+.stage { min-height: 337px; display: grid; align-content: center; gap: 20px; }
+#scene { font-size: 17px; color: var(--soft); }
+#caption { font-size: clamp(26px, 5vw, 40px); line-height: 1.25; text-wrap: balance; }
+/* Speaking Spanish turns the house lights down. English brings them back up. */
+body[data-mode=rehearsal][data-scene=scene] { background: #14182b; color: #f3ead8; --soft: #a9b0cc; --rule: #353c5c; --paper: #232946; }
+
+#controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin: 20px 0; }
+#call { background: var(--ink); color: #fff; padding: 12px 22px; border-radius: 6px; font-weight: 600; }
+body[data-scene=scene][data-mode=rehearsal] #call { background: #f3ead8; color: #14182b; }
+#call:disabled { opacity: .6; cursor: wait; }
+#status { font-size: 15px; color: var(--soft); }
+#status.error { color: var(--red); }
+#log { list-style: none; margin: 0; padding: 0; font-size: 16px; }
+#log li { display: grid; grid-template-columns: 72px 1fr; padding: 8px 0; border-top: 1px solid var(--rule); }
+#log b { font-weight: 600; font-size: 14px; color: var(--soft); line-height: 24px; }
+#log .withheld { color: var(--soft); text-decoration: line-through; }
+@media (max-width: 520px) { .page { padding: 0 14px 0 34px; } .page::before { left: 22px; } .line { font-size: 25px; } }
+@media (prefers-reduced-motion: reduce) { body { transition: none; } }

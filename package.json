@@ -1,0 +1,17 @@
+{
+  "name": "honest-ear",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A language tutor that only praises what it actually heard. Built on AssemblyAI.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js",
+    "demo:offline": "node test/offline-demo.js",
+    "clips": "node eval/make-clips.js",
+    "swap-test": "node eval/swap-test.js",
+    "swap-test:simulate": "node eval/swap-test.js --providers sim-tidy,sim-honest"
+  },
+  "dependencies": { "ws": "^8.18.0" }
+}

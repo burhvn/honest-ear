@@ -1,0 +1,7 @@
+node_modules/
+.env
+eval/results/
+eval/clips/synthetic/
+eval/clips/real/*
+!eval/clips/real/README.md
+.DS_Store

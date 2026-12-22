@@ -1,0 +1,41 @@
+{
+  "note": "set: fresh = added after the ear was tuned, so those clips are the fairer test. said = the words actually spoken (ground truth). target = what the learner was asked to say. Numbers in say[] are pauses in ms.",
+  "clips": [
+    { "id": "right-01", "type": "right", "target": "¿Dónde está la biblioteca?", "said": "¿Dónde está la biblioteca?", "say": [["Mónica", "¿Dónde está la biblioteca?"]] },
+    { "id": "right-02", "type": "right", "target": "Quiero un vaso de agua", "said": "Quiero un vaso de agua", "say": [["Paulina", "Quiero un vaso de agua"]] },
+    { "id": "right-03", "type": "right", "target": "Me gustaría reservar una mesa", "said": "Me gustaría reservar una mesa", "say": [["Mónica", "Me gustaría reservar una mesa"]] },
+    { "id": "right-04", "type": "right", "target": "¿Cuánto cuesta el alquiler?", "said": "¿Cuánto cuesta el alquiler?", "say": [["Paulina", "¿Cuánto cuesta el alquiler?"]] },
+    { "id": "right-05", "type": "right", "target": "Estoy cansado", "said": "Estoy cansado", "say": [["Mónica", "Estoy cansado"]] },
+
+    { "id": "wrong-01", "type": "wrong", "target": "¿Dónde está la biblioteca?", "said": "¿Dónde es la biblioteca?", "say": [["Mónica", "¿Dónde es la biblioteca?"]] },
+    { "id": "wrong-02", "type": "wrong", "target": "Quiero un vaso de agua", "said": "Quiero una vaso de agua", "say": [["Paulina", "Quiero una vaso de agua"]] },
+    { "id": "wrong-03", "type": "wrong", "target": "Tengo mucha hambre", "said": "Tengo mucho hambre", "say": [["Mónica", "Tengo mucho hambre"]] },
+    { "id": "wrong-04", "type": "wrong", "target": "Estoy cansado", "said": "Estoy casado", "say": [["Paulina", "Estoy casado"]] },
+    { "id": "wrong-05", "type": "wrong", "target": "Me gustan los gatos", "said": "Me gusta los gatos", "say": [["Mónica", "Me gusta los gatos"]] },
+    { "id": "wrong-06", "type": "wrong", "target": "El problema es grande", "said": "La problema es grande", "say": [["Paulina", "La problema es grande"]] },
+    { "id": "wrong-07", "type": "wrong", "target": "Tengo hambre", "said": "Tengo hombre", "say": [["Mónica", "Tengo hombre"]] },
+
+    { "id": "pause-01", "type": "pause", "target": "Me gustaría reservar una mesa", "said": "Me gustaría reservar una mesa", "say": [["Mónica", "Me gustaría"], 1800, ["Mónica", "reservar una mesa"]] },
+    { "id": "pause-02", "type": "pause", "target": "¿Dónde está la biblioteca?", "said": "¿Dónde está la biblioteca?", "say": [["Paulina", "¿Dónde está"], 2200, ["Paulina", "la biblioteca?"]] },
+    { "id": "pause-03", "type": "pause", "target": "Quiero un vaso de agua", "said": "Quiero un vaso de agua", "say": [["Mónica", "Quiero"], 1000, ["Mónica", "un vaso"], 1500, ["Mónica", "de agua"]] },
+    { "id": "pause-04", "type": "pause", "target": "Busco un piso con dos habitaciones", "said": "Busco un piso con dos habitaciones", "say": [["Paulina", "Busco un piso"], 2600, ["Paulina", "con dos habitaciones"]] },
+
+    { "id": "mixed-01", "type": "mixed", "said": "How do I say biblioteca in a sentence?", "say": [["Daniel", "How do I say"], ["Mónica", "biblioteca"], ["Daniel", "in a sentence?"]] },
+    { "id": "mixed-02", "type": "mixed", "said": "What does me gustaría mean?", "say": [["Daniel", "What does"], ["Paulina", "me gustaría"], ["Daniel", "mean?"]] },
+    { "id": "mixed-03", "type": "mixed", "said": "Is it el problema or la problema?", "say": [["Daniel", "Is it"], ["Mónica", "el problema"], ["Daniel", "or"], ["Mónica", "la problema?"]] },
+    { "id": "mixed-04", "type": "mixed", "said": "Can I say tengo hambre to a waiter?", "say": [["Daniel", "Can I say"], ["Paulina", "tengo hambre"], ["Daniel", "to a waiter?"]] },
+
+    {"id": "right-06", "type": "right", "set": "fresh", "target": "La casa es blanca", "said": "La casa es blanca", "say": [["Mónica", "La casa es blanca"]]},
+    {"id": "right-07", "type": "right", "set": "fresh", "target": "Voy a la playa", "said": "Voy a la playa", "say": [["Paulina", "Voy a la playa"]]},
+    {"id": "right-08", "type": "right", "set": "fresh", "target": "Hace mucho frío", "said": "Hace mucho frío", "say": [["Mónica", "Hace mucho frío"]]},
+    {"id": "right-09", "type": "right", "set": "fresh", "target": "¿Puedo ver el menú?", "said": "¿Puedo ver el menú?", "say": [["Paulina", "¿Puedo ver el menú?"]]},
+    {"id": "wrong-08", "type": "wrong", "set": "fresh", "target": "La casa es blanca", "said": "La casa es blanco", "say": [["Mónica", "La casa es blanco"]]},
+    {"id": "wrong-09", "type": "wrong", "set": "fresh", "target": "Voy a la playa", "said": "Voy al playa", "say": [["Paulina", "Voy al playa"]]},
+    {"id": "wrong-10", "type": "wrong", "set": "fresh", "target": "Me duele la cabeza", "said": "Me duelo la cabeza", "say": [["Mónica", "Me duelo la cabeza"]]},
+    {"id": "wrong-11", "type": "wrong", "set": "fresh", "target": "Necesito una mesa para dos", "said": "Necesito un mesa para dos", "say": [["Paulina", "Necesito un mesa para dos"]]},
+    {"id": "wrong-12", "type": "wrong", "set": "fresh", "target": "Hace mucho frío", "said": "Es mucho frío", "say": [["Mónica", "Es mucho frío"]]},
+    {"id": "wrong-13", "type": "wrong", "set": "fresh", "target": "Tengo veinte años", "said": "Soy veinte años", "say": [["Paulina", "Soy veinte años"]]},
+    {"id": "wrong-14", "type": "wrong", "set": "fresh", "target": "Quiero pagar la cuenta", "said": "Quiero pagar el cuenta", "say": [["Mónica", "Quiero pagar el cuenta"]]},
+    {"id": "wrong-15", "type": "wrong", "set": "fresh", "target": "¿Puedo ver el menú?", "said": "¿Puede ver el menú?", "say": [["Paulina", "¿Puede ver el menú?"]]}
+  ]
+}
