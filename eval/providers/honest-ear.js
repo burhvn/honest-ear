@@ -4,7 +4,7 @@
 import WebSocket from 'ws';
 import { streamRealTime } from '../audio.js';
 import { collect } from './collect.js';
-import { socketUrl } from '../../tokens.js';
+import { saySpanish, socketUrl } from '../../tokens.js';
 import { Tutor } from '../../shared/tutor.js';
 import { tutorSession } from '../../shared/prompts.js';
 import { likelyMistakes } from '../../shared/ear-settings.js';
@@ -14,7 +14,7 @@ export const honestEar = (clip, trace = () => {}) => collect(({ fail, final, rep
   const ws = new WebSocket(process.env.AAI_AGENT_URL || 'wss://agents.assemblyai.com/v1/ws', { headers: { Authorization: `Bearer ${process.env.ASSEMBLYAI_API_KEY}` } });
   const send = (e) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify(e));
   const now = () => (feed ? performance.now() - feed.t0 : null);
-  let said = false, spoke = false, feed, ear, playingUntil = 0, stage = 'greeting', timer, mistakes = [];
+  let pending = 0, said = false, spoke = false, feed, ear, playingUntil = 0, stage = 'greeting', timer, mistakes = [];
 
   const tutor = new Tutor({
     send: (e) => { trace(now(), '->', e); send(e); },
@@ -24,6 +24,12 @@ export const honestEar = (clip, trace = () => {}) => collect(({ fail, final, rep
       if (feed) { if (!said) trace(now(), 'AUDIO'); said = true; reply(now()); }
     },
     flush() { playingUntil = 0; },
+    async sayPhrase(text) {
+      pending++;
+      const pcm = await saySpanish(text).catch(fail);
+      if (pcm) tutor.play(pcm.toString('base64'));
+      pending--;
+    },
     ui: {
       user() {}, agent() {}, attempt() {}, withheld: (t) => trace(now(), 'withheld', t), waiting: () => trace(now(), 'waiting'),
       verdict: (v) => { trace(now(), 'verdict', v.kind, v.reason, v.ear);
@@ -36,7 +42,7 @@ export const honestEar = (clip, trace = () => {}) => collect(({ fail, final, rep
   // Once the tutor has gone quiet, take the next step.
   const whenQuiet = (fn) => {
     clearTimeout(timer);
-    timer = setTimeout(fn, Math.max(0, playingUntil - performance.now()) + 700);
+    timer = setTimeout(() => (pending || performance.now() < playingUntil ? whenQuiet(fn) : fn()), Math.max(0, playingUntil - performance.now()) + 700);
   };
   const next = () => {
     if (stage === 'greeting' && !clip.target) return listen(); // chat clips need no phrase first

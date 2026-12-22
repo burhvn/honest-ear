@@ -1,6 +1,11 @@
 // Every AssemblyAI setting that matters, in one place.
 
-export const VOICE = 'lola'; // Spanish voice that also speaks English
+// No Voice Agent voice does both languages well. Measured live: 'lola', the Spanish one, garbles
+// English ("those were the right words" came out as "that's where the race was") and takes 5 to 14
+// seconds over the same Spanish line. The English voices garble less common Spanish. So the agent
+// speaks only English, and anything in Spanish is said by text-to-speech.
+export const ENGLISH_VOICE = 'anna';
+export const SPANISH_VOICE = 'aai-antonioluis';
 export const SAMPLE_RATE = 24000; // Voice Agent API default; the second ear is told to match
 export const EAR_MODEL = 'assemblyai-stt-3-7-realtime-agent';
 

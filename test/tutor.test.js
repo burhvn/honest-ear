@@ -7,12 +7,13 @@ const T = '¿Dónde está la biblioteca?';
 const tick = () => new Promise((r) => setImmediate(r));
 
 function rig({ patience = true, patienceMs = 40 } = {}) {
-  const log = { sent: [], played: [], agent: [], withheld: [], closed: 0 };
+  const log = { said: [], sent: [], played: [], agent: [], withheld: [], closed: 0 };
   const heard = []; // what the second ear will return, in order
   const tutor = new Tutor({
     send: (e) => log.sent.push(e),
     openEar: () => ({ finish: async () => heard.shift() ?? null, close: () => log.closed++ }),
     play: (a) => log.played.push(a), flush: () => log.played.push('FLUSH'), patience, patienceMs,
+    sayPhrase: (t) => log.said.push(t),
     ui: { user() {}, agent: (t) => log.agent.push(t), attempt() {}, verdict() {}, withheld: (t) => log.withheld.push(t) },
   });
   const say = async (...evs) => { for (const e of evs) { tutor.handle(e); await tick(); } };
@@ -119,4 +120,18 @@ test('the target phrase never goes into transcription settings', async () => {
     assert.ok(!e.session.input?.keyterms && !e.session.input?.transcription_prompt);
     assert.ok(!JSON.stringify(e.session.input ?? {}).includes('biblioteca'));
   }
+});
+
+test('the native voice says the phrase after teaching and after a miss, not after a match', async () => {
+  const r = rig();
+  await r.arm();
+  assert.deepEqual(r.log.said, [], 'not before it has been introduced');
+  await r.say(...r.reply('It means where is the library. Listen and repeat.'));
+  assert.deepEqual(r.log.said, [T]);
+  await r.speak('¿Dónde es la biblioteca?', '¿Dónde es la biblioteca?');
+  await r.say(...r.reply('early', r.check), ...r.reply('I heard es. Listen again.'));
+  assert.equal(r.log.said.length, 2);
+  await r.speak(T, T);
+  await r.say(...r.reply('early', r.check), ...r.reply('Well done. What next?'));
+  assert.equal(r.log.said.length, 2);
 });

@@ -1,6 +1,6 @@
 import { Tutor } from '/shared/tutor.js';
 import { Rehearsal } from '/shared/rehearsal.js';
-import { tutorSession, rehearsalSession } from '/shared/prompts.js';
+import { coachSession, partnerSession, tutorSession } from '/shared/prompts.js';
 import { openAudio, toBase64 } from './audio.js';
 import { openEar } from './ear.js';
 
@@ -73,18 +73,66 @@ const SCENES = {
   scene: 'In the scene. Speak English if you get stuck',
   coaching: 'Paused. Speak Spanish to carry on',
 };
+const NAMES = { partner: 'Them', coach: 'Coach', line: 'Say' };
+const rehearsalUi = {
+  scene: (s) => showScene(s),
+  caption: (t) => { $('caption').textContent = t; },
+  user: (t) => log('You', t),
+  agent: (who, t) => log(NAMES[who], t),
+};
 function showScene(s) { document.body.dataset.scene = s; $('scene').textContent = SCENES[s]; }
 
 // ---------- session ----------
 async function socketUrl(kind, options = {}) {
-  const res = await fetch(`/api/socket/${kind}`, { method: 'POST', body: JSON.stringify(options) });
+  const res = await fetch(`/api/${kind}`, { method: 'POST', body: JSON.stringify(options) });
   const body = await res.json();
   if (!res.ok) throw new Error(body.error);
   return body.url;
 }
 
+/** Queue a Spanish phrase in a native voice, after a short breath. */
+async function saySpanish(c, text) {
+  c.phrases ??= {};
+  try {
+    const pcm = await (c.phrases[text] ??= fetch('/api/say', { method: 'POST', body: JSON.stringify({ text }) }).then(async (res) => {
+      if (!res.ok) throw new Error((await res.json()).error);
+      return new Uint8Array(await res.arrayBuffer());
+    }));
+    if (!c.ended) c.audio.play(toBase64(new Int16Array(6000).buffer)), c.audio.play(toBase64(pcm.buffer));
+  } catch (e) {
+    delete c.phrases[text];
+    status(`Couldn't play the phrase. ${e.message}`, true);
+  }
+}
+
+/** One Voice Agent connection. */
+async function connect(c, session, onEvent) {
+  const agent = { ready: false };
+  const ws = (agent.ws = new WebSocket(await socketUrl('agent')));
+  agent.send = (ev) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(ev)); };
+  c.agents.push(agent);
+  await new Promise((resolve) => {
+    ws.onopen = () => (c.ended ? ws.close() : agent.send({ type: 'session.update', session }));
+    ws.onmessage = ({ data }) => {
+      const ev = JSON.parse(data);
+      if (ev.type === 'session.ready') {
+        console.info('session', ev.session_id); // support needs this ID to look anything up
+        agent.ready = true;
+        resolve();
+      } else if (ev.type === 'session.error') {
+        console.error(ev);
+        c.error = `AssemblyAI: ${ev.message}`;
+        status(c.error, true);
+      } else if (ev.type === 'session.ended') end(c);
+      else onEvent(ev);
+    };
+    ws.onclose = () => { end(c, c.error || 'The connection dropped. Start again to carry on.'); resolve(); };
+  });
+  return agent;
+}
+
 async function start() {
-  const c = { ws: null, audio: null, tutor: null, ear: null, ready: false, ended: false };
+  const c = { agents: [], audio: null, tutor: null, ear: null, ended: false };
   call = c;
   $('call').disabled = true;
   status('Connecting');
@@ -95,61 +143,35 @@ async function start() {
 
   try {
     c.audio = await openAudio((chunk) => {
-      if (!c.ready || c.ws.readyState !== WebSocket.OPEN) return;
-      c.ws.send(JSON.stringify({ type: 'input.audio', audio: toBase64(chunk) }));
+      const audio = toBase64(chunk);
+      for (const a of c.agents) if (a.ready) a.send({ type: 'input.audio', audio });
       c.ear?.push(chunk, c.audio.speaking);
     });
-    c.ws = new WebSocket(await socketUrl('agent'));
+    const { play, flush } = c.audio;
+    if (mode === 'tutor') {
+      c.tutor = new Tutor({
+        send: (ev) => c.agents[0].send(ev),
+        openEar: (target, soundAlikes) => (c.ear = openEar(() => socketUrl('ear', { target, soundAlikes }))),
+        sayPhrase: (text) => saySpanish(c, text),
+        play, flush, ui: tutorUi, patience: $('patience').checked,
+      });
+      await connect(c, tutorSession(), (ev) => c.tutor.handle(ev));
+    } else {
+      const scene = new Rehearsal({
+        send: { partner: (ev) => c.partner?.send(ev), coach: (ev) => c.coach?.send(ev) },
+        sayLine: (text) => saySpanish(c, text),
+        play, flush, ui: rehearsalUi,
+      });
+      c.partner = await connect(c, partnerSession(), (ev) => scene.handle('partner', ev));
+      if (!c.ended) c.coach = await connect(c, coachSession(), (ev) => scene.handle('coach', ev));
+    }
   } catch (e) {
     return end(c, e.name === 'NotAllowedError' ? 'The microphone is blocked. Allow it for this page, then start again.' : e.message);
   }
-
-  const send = (ev) => { if (c.ws.readyState === WebSocket.OPEN) c.ws.send(JSON.stringify(ev)); };
-  const scene = new Rehearsal(showScene);
-  if (mode === 'tutor') {
-    c.tutor = new Tutor({
-      send,
-      openEar: (target, soundAlikes) => (c.ear = openEar(() => socketUrl('ear', { target, soundAlikes }))),
-      play: c.audio.play,
-      flush: c.audio.flush,
-      ui: tutorUi,
-      patience: $('patience').checked,
-    });
-  }
-
-  c.ws.onopen = () => {
-    if (c.ended) return c.ws.close();
-    send({ type: 'session.update', session: mode === 'tutor' ? tutorSession() : rehearsalSession() });
-  };
-  c.ws.onmessage = ({ data }) => {
-    const ev = JSON.parse(data);
-    if (ev.type === 'session.ready') {
-      c.ready = true;
-      console.info('session', ev.session_id); // support needs this ID to look anything up
-      status('Listening');
-      $('call').disabled = false;
-      $('call').textContent = 'Stop';
-    } else if (ev.type === 'session.error') {
-      console.error(ev);
-      c.error = `AssemblyAI: ${ev.message}`;
-      status(c.error, true);
-    } else if (ev.type === 'session.ended') end(c);
-    else if (c.tutor) c.tutor.handle(ev);
-    else rehearse(ev, scene, c.audio);
-  };
-  c.ws.onclose = () => end(c, c.error || 'The connection dropped. Start again to carry on.');
-}
-
-function rehearse(ev, scene, audio) {
-  if (ev.type === 'reply.audio') audio.play(ev.data);
-  if (ev.type === 'reply.done' && ev.status === 'interrupted') audio.flush();
-  if (ev.type === 'transcript.user.delta') $('caption').textContent = ev.text;
-  if (ev.type === 'transcript.user') { scene.user(ev.text); $('caption').textContent = ev.text; log('You', ev.text); }
-  if (ev.type === 'transcript.agent') {
-    scene.agent(ev.text);
-    $('caption').textContent = ev.text;
-    log(scene.state === 'scene' ? 'Them' : 'Coach', ev.text);
-  }
+  if (c.ended) return;
+  status('Listening');
+  $('call').disabled = false;
+  $('call').textContent = 'Stop';
 }
 
 function end(c, error = '') {
@@ -157,7 +179,7 @@ function end(c, error = '') {
   c.ended = true;
   c.tutor?.close();
   c.audio?.close();
-  if (c.ws?.readyState === WebSocket.OPEN) c.ws.send('{"type":"session.end"}'); // stops billing at once
+  c.agents.forEach((a) => a.send({ type: 'session.end' })); // stops billing at once
   if (call === c) call = null;
   $('call').disabled = false;
   $('call').textContent = 'Start talking';

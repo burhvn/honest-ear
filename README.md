@@ -20,15 +20,15 @@ mixing English and Spanish.
 
 | | Voice Agent API alone | This tutor |
 | - | - | - |
-| Mistakes praised as right | 7 of 15 | **2 of 15** |
-| Correct attempts rejected | 0 of 13 | 0 of 13 |
+| Mistakes praised as right | 6 of 15 | **3 of 15** |
+| Correct attempts rejected | 1 of 13 | 1 of 13 |
 | Hesitant learners talked over | 0 of 4 | 0 of 4 |
 | Word errors in mixed-language questions | 0 of 28 | 0 of 28 |
-| Typical time to reply to an attempt | 2.2 s | 3.0 s |
+| Typical time to reply to an attempt | 2.3 s | 2.4 s |
 
-**These clips are synthetic voices, so this shows the approach works, not how it does with real learners.** 8 of the
-mistakes and 4 of the correct attempts were added after the ear was tuned, and run once: 3 of 8 praised against 1 of
-8. No other provider has been measured yet. Both columns miss the draft marks for false praise and reply time.
+**These clips are synthetic voices, so this shows the approach works, not how it does with real learners.** Results move
+by a clip or so each time: an earlier run, before the voices changed, gave 7 against 2. No other provider has been
+measured yet. Both columns miss the draft marks for false praise and reply time.
 
 ## Run it
 
@@ -56,7 +56,7 @@ microphone ─► browser ─┤                                                
                        └─► second ear ─── knows likely slips, not the answer┘   (plain code)
 ```
 
-1. The tutor calls `start_attempt` with a phrase, and the page opens the second ear.
+1. The tutor calls `start_attempt` with a phrase. The page opens the second ear and a native voice says the phrase.
 2. The learner speaks. Both ears hear the same audio.
 3. `shared/verdict.js` compares both transcripts with the phrase.
 4. The tutor calls `check_attempt`, gets the verdict and responds to it.
@@ -67,7 +67,8 @@ microphone ─► browser ─┤                                                
 | `shared/ear-settings.js` | What the second ear is told, and the list of likely slips |
 | `shared/verdict.js` | Word comparison and the verdict rules |
 | `shared/prompts.js` | Prompts, tools, and what the tutor does with each verdict |
-| `shared/rehearsal.js`, `shared/lang.js` | Scene state, and telling English from Spanish |
+| `shared/rehearsal.js`, `shared/lang.js` | Who is heard in a rehearsal, and telling English from Spanish |
+| `public/player-worklet.js` | Plays the voice as one stream, with a short reserve against late audio |
 | `public/ear.js` | The second ear's connection |
 | `server.js`, `tokens.js` | Serve the page and mint short-lived tokens, so the key stays on the server |
 
@@ -86,6 +87,14 @@ gets the *likely slips* as keyterms. The phrase itself is always filtered out, a
 
 So it mostly catches slips we anticipate. Runs vary by a clip or so. Made-up words in the list stop it working, so
 rules build the list and the tutor's model may add only two real, similar-sounding words.
+
+**Each language gets a voice that can speak it.** No Voice Agent voice handled both. The Spanish one garbled English:
+"those were the right words" came out as "that's where the race was". The English ones garbled less common Spanish. The
+transcripts looked perfect throughout, because they show what the agent meant to say. Transcribing the *audio* is what
+found it. So the agent speaks only English, and AssemblyAI's text-to-speech says anything in Spanish.
+
+**Rehearsal is two agents sharing one microphone.** One plays the scene in Spanish and one coaches in English. The
+language the learner uses decides which one is heard.
 
 **Code decides the verdict, not the language model.** Praise needs both ears to agree. If the ears disagree, or the
 second is offline, the answer is "unsure". The same slip twice becomes a firm correction.
@@ -109,12 +118,13 @@ join the pieces. The cost: after the first long pause, the API's adaptive pacing
 
 - **It checks words, not pronunciation.** Good words in a strong accent pass.
 - An accent-mark difference (`hablo` / `habló`) counts as unsure, because a transcript can't settle it.
-- It still praised 2 of 15 mistakes: "me gusta los gatos" and "me duelo la cabeza".
+- It still praised 3 of 15 mistakes: "me gusta los gatos", "tengo hombre" and "me duelo la cabeza".
 - The slip list is for Spanish learners who speak English. Other pairs need their own.
-- Replies to attempts take about 3 s, roughly 0.8 s of it for the check. Chat replies take about the same.
+- Replies take about 2.4 s after an attempt and 3.2 s in chat.
 - The 0.5 confidence cut-off and the 6 s wait are starting guesses. Tune them on real learners.
 - The second ear costs an extra streaming session for as long as each phrase is being practised.
-- Rehearsal uses one voice for both the character and the coach, because the voice is fixed per session.
+- Rehearsal uses two Voice Agent sessions, so it costs twice as much per minute.
+- The native voice has a Mexican accent.
 
 ## The swap test
 

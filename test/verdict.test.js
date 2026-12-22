@@ -69,18 +69,49 @@ test('language detection', () => {
     assert.equal(detectLang(t), l, t);
 });
 
-test('rehearsal: language is the control', () => {
-  const seen = [];
-  const r = new Rehearsal((s) => seen.push(s));
-  r.user("I'm viewing a flat in Madrid"); // briefing, not a pause
-  r.agent('Understood. I will be the landlord. Hola, buenos días. ¿Vienes a ver el piso?'); // seen live
-  r.agent('Perfecto. Pasa, por favor. ¿Te gusta el salón?');
-  r.user('Sí, hola, quiero ver el piso');
-  r.user('Wait, how do I ask about the deposit?');
-  r.agent('You can say: ¿cuánto es la fianza? Now try it with him.');
-  r.agent('You can say, ¿cuánto es la fianza? Hola, el piso es muy luminoso. ¿Has visto las fotos?'); // seen live
-  r.user('¿Cuánto es la fianza?');
-  assert.deepEqual(seen, ['scene', 'coaching', 'scene']);
+test('rehearsal: the language decides who is heard', () => {
+  const log = [], sent = [];
+  const r = new Rehearsal({
+    send: { partner: (e) => sent.push(['partner', e.type]), coach: (e) => sent.push(['coach', e.type]) },
+    play: (a) => log.push(a), flush() {}, sayLine: (t) => log.push(`native: ${t}`),
+    ui: { scene: (s) => log.push(`[${s}]`), caption() {}, user() {}, agent() {} },
+  });
+  const reply = (who, text) => {
+    r.handle(who, { type: 'reply.started' });
+    r.handle(who, { type: 'reply.audio', data: `${who}: ${text}` });
+    r.handle(who, { type: 'transcript.agent', text });
+    r.handle(who, { type: 'reply.done', status: 'completed' });
+  };
+  const act = (text) => {
+    r.handle('partner', { type: 'reply.started' });
+    r.handle('partner', { type: 'tool.call', call_id: 'p', arguments: { spanish: text } });
+    r.handle('partner', { type: 'reply.done', status: 'completed' });
+    reply('partner', 'ok');
+  };
+  const learner = (text) => ['coach', 'partner'].forEach((w) => r.handle(w, { type: 'transcript.user', text }));
+
+  reply('coach', 'What are you dreading?');
+  learner("I'm viewing a flat in Madrid"); // the briefing, not a pause
+  reply('coach', 'Go on.'); act('Hola, ¿vienes a ver el piso?');
+  learner('Sí, quiero ver el piso');
+  reply('partner', 'ok'); // forgot to use say_line
+  assert.deepEqual(sent.at(-1), ['partner', 'reply.create']);
+  reply('coach', 'Go on.'); act('¿Tienes trabajo?');
+  learner('Wait, how do I ask about the deposit?');
+  act('Te espero.');
+  r.handle('coach', { type: 'reply.started' });
+  r.handle('coach', { type: 'tool.call', call_id: 'c', arguments: { spanish: '¿Cuánto es la fianza?' } });
+  r.handle('coach', { type: 'reply.done', status: 'completed' });
+  reply('coach', 'Ask him like this.');
+  learner('Okay'); // unclear: still talking to the coach
+  learner('¿Cuánto es la fianza?');
+  reply('coach', 'Go on.'); reply('partner', 'Son dos meses.');
+
+  assert.deepEqual(log, [
+    'coach: What are you dreading?', '[scene]', 'native: Hola, ¿vienes a ver el piso?', 'native: ¿Tienes trabajo?',
+    '[coaching]', 'coach: Ask him like this.', 'native: ¿Cuánto es la fianza?', '[scene]', 'native: Son dos meses.',
+  ]);
+  assert.equal(sent.filter(([w, t]) => w === 'coach' && t === 'conversation.message').length, 3, 'the coach follows the scene');
 });
 
 test('scoring', () => {

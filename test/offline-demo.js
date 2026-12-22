@@ -12,7 +12,7 @@ const script = [
 const rehearsal = [
   { primary: "I'm viewing a flat in Madrid tomorrow", ear: '', reply: 'Hola, buenos días. ¿Vienes a ver el piso?' },
   { primary: 'Sí, hola, quiero ver el piso', ear: '', reply: 'Muy bien. Pasa, por favor. ¿Tienes trabajo?' },
-  { primary: 'Wait, how do I say I have a contract?', ear: '', reply: 'You can say: tengo un contrato. Now tell him.' },
+  { primary: 'Wait, how do I say I have a contract?', ear: '', reply: 'Te espero.', line: 'Tengo un contrato' },
   { primary: 'Sí, tengo un contrato', ear: '', reply: 'Perfecto. La fianza son dos meses.' },
 ];
 const fake = await fakeAssemblyAI({ script: process.argv[2] === 'rehearsal' ? rehearsal : script, turnMs: 2500 });

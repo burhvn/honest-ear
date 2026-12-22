@@ -1,5 +1,3 @@
-const RATE = 24000;
-
 export const toBase64 = (buf) => {
   let s = '';
   for (const b of new Uint8Array(buf)) s += String.fromCharCode(b);
@@ -14,35 +12,29 @@ export async function openAudio(onChunk) {
   });
   const ctx = new AudioContext();
   await ctx.resume();
-  await ctx.audioWorklet.addModule('/public/mic-worklet.js');
+  await Promise.all(['mic', 'player'].map((n) => ctx.audioWorklet.addModule(`/public/${n}-worklet.js`)));
   const node = new AudioWorkletNode(ctx, 'mic');
   node.port.onmessage = (e) => onChunk(e.data);
   ctx.createMediaStreamSource(stream).connect(node);
   node.connect(ctx.destination); // outputs silence, but keeps the worklet running
 
-  let endsAt = 0;
-  let live = new Set();
+  const player = new AudioWorkletNode(ctx, 'player', { numberOfInputs: 0 });
+  player.connect(ctx.destination);
+  let speaking = false;
+  player.port.onmessage = () => { speaking = false; }; // everything queued has been heard
+
   return {
-    get speaking() { return ctx.currentTime < endsAt; },
+    get speaking() { return speaking; },
     play(b64) {
       const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
       const pcm = new Int16Array(bytes.buffer, 0, bytes.length >> 1);
       if (!pcm.length) return;
-      const buf = ctx.createBuffer(1, pcm.length, RATE);
-      buf.copyToChannel(Float32Array.from(pcm, (v) => v / 32768), 0);
-      const src = ctx.createBufferSource();
-      src.buffer = buf;
-      src.connect(ctx.destination);
-      endsAt = Math.max(endsAt, ctx.currentTime);
-      src.start(endsAt);
-      endsAt += buf.duration;
-      live.add(src);
-      src.onended = () => live.delete(src);
+      speaking = true;
+      player.port.postMessage(pcm, [pcm.buffer]);
     },
     flush() {
-      live.forEach((s) => s.stop());
-      live = new Set();
-      endsAt = 0;
+      player.port.postMessage('flush');
+      speaking = false;
     },
     close() {
       stream.getTracks().forEach((t) => t.stop());

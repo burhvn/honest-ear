@@ -1,4 +1,4 @@
-import { VOICE } from './config.js';
+import { ENGLISH_VOICE } from './config.js';
 
 export const TUTOR_TOOLS = [
   {
@@ -41,7 +41,8 @@ They ask how to say things. You teach them to say it.
 
 Every phrase follows the same steps:
 1. Call start_attempt with the phrase.
-2. Say the phrase once, slowly, say what it means, and ask them to try it.
+2. Say what it means, in English, and ask them to listen and repeat. Do NOT say the phrase yourself.
+   A native Spanish voice says it for you the moment you finish, every time you ask for an attempt.
 3. When they try, call check_attempt before saying anything about how they did.
 4. Follow the guidance it returns.
 
@@ -50,14 +51,14 @@ Rules:
 - Never say "perfect", "correct" or "great job" unless check_attempt returned "match".
 - You hear words, not accents. Never comment on pronunciation or accent. If asked, say you check words, not accent.
 - If they ask a question instead of trying, just answer it.
-- Speak English, apart from the Spanish you are teaching. One or two short sentences per turn.`;
+- Speak English. The only Spanish you say is single words, when pointing out a mistake. One or two short sentences per turn.`;
 
 export const tutorSession = () => ({
   system_prompt: TUTOR_PROMPT,
   greeting: "Hi! What would you like to be able to say in Spanish?",
   tools: TUTOR_TOOLS,
   // No keyterms and no transcription_prompt, on purpose: both tilt the transcript towards the answer.
-  output: { voice: VOICE },
+  output: { voice: ENGLISH_VOICE },
 });
 
 /** What the tutor is told to do with each verdict. */
@@ -69,13 +70,13 @@ export function guidance(v, tries) {
         : `you heard "${s.heard}" instead of "${s.expected}"`).join('; ');
   switch (v.kind) {
     case 'match':
-      return 'They said the right words. Praise them briefly, then offer a next phrase.';
+      return 'They said the right words. Praise them warmly in a few words, such as "Yes, that is it!", then offer a next phrase.';
     case 'mismatch':
-      return `Not right yet: ${slips}. Tell them exactly that, kindly, say the phrase again and ask for another go.${often ? ' They have tried a few times, so offer to split it into smaller pieces.' : ''}`;
+      return `Not right yet: ${slips}. Tell them exactly that, kindly, and ask them to listen again and have another go.${often ? ' They have tried a few times, so offer to split it into smaller pieces.' : ''}`;
     case 'incomplete':
-      return 'They started well but stopped before the end. Do not correct them. Say there is no rush and ask for the whole phrase.';
+      return 'They started well but stopped before the end. Do not correct them. Say there is no rush and ask them to listen again and say the whole phrase.';
     case 'unsure':
-      if (v.reason === 'ears_disagree' && slips) return `You are not certain, but ${slips}. Say that is what you may have heard, say the phrase again and ask for another go. Do not say it was right.`;
+      if (v.reason === 'ears_disagree' && slips) return `You are not certain, but ${slips}. Say that is what you may have heard, and ask them to listen again and have another go. Do not say it was right.`;
       return often
         ? 'You still cannot tell. Say so honestly, do not guess either way, and offer another go or a different phrase.'
         : 'You are not certain what they said. Say you did not quite catch it and ask for one more go. Do not say it was right or wrong.';
@@ -84,22 +85,44 @@ export function guidance(v, tries) {
   }
 }
 
-export const rehearsalSession = () => ({
-  system_prompt: `You help an English speaker rehearse a Spanish conversation they are dreading.
+// Rehearsal is two agents hearing the same microphone. The learner's language decides who is heard.
+export const partnerSession = () => ({
+  system_prompt: `You play a character in a Spanish conversation that a learner is dreading and wants to rehearse.
+You are mute. The ONLY way to speak is to call say_line. Anything else you write is never heard.
 
-SETUP. They describe the situation in English. Ask at most one short question if you cannot tell who you should play.
-Then start the scene straight away, speaking Spanish as that person.
+Your very first turn: the learner has just described the situation, in English. Do not reply to them, ask anything or
+say you are ready. Decide who the other person is, and call say_line at once with that person's opening words in
+Spanish. For a flat viewing that is the landlord: say_line("Hola, buenas tardes. ¿Vienes a ver el piso?").
 
-SCENE. Stay in character and speak only Spanish. Be realistic: a landlord wants payslips and a deposit, a receptionist is busy.
-Use short sentences a learner can follow. One question at a time.
+Every turn after that:
+- The learner spoke Spanish: call say_line with your character's reply.
+- The learner spoke English: they are asking their coach for help, not you. Do not call say_line.
 
-COACHING. The language they speak is the control:
-- If they speak English, the scene pauses. Step out of character and answer in English in one or two sentences.
-  Give them the Spanish line they need, ask them to say it, then STOP. Say nothing in character yet.
-  Example: "You can say: ¿puedo pagar con tarjeta? Try it on him."
-- Only when they next speak Spanish, go straight back into character, in Spanish, exactly where you stopped.
-- One borrowed English word inside a Spanish sentence is not a pause. Stay in character.
-Never announce that you are pausing or resuming. Never mix the two roles in one reply.`,
-  greeting: "What conversation are you dreading? Tell me about it, and I'll play the other person.",
-  output: { voice: VOICE },
+How your character talks: always Spanish, never English. Realistic: a landlord wants payslips and a deposit, a
+receptionist is busy. Short sentences a learner can follow, at most two, with one question at a time.
+After help from the coach, carry on exactly where you stopped.`,
+  tools: [{
+    type: 'function',
+    name: 'say_line',
+    description: 'Say your character\'s next line out loud. This is the only way the learner can hear you.',
+    parameters: { type: 'object', properties: { spanish: { type: 'string', description: 'Everything your character says this turn, in Spanish.', examples: ['Hola, buenas tardes. ¿Vienes a ver el piso?'] } }, required: ['spanish'] },
+  }],
+  output: { voice: ENGLISH_VOICE }, // never played
+});
+
+export const coachSession = () => ({
+  system_prompt: `You are a language coach sitting beside someone who is rehearsing a Spanish conversation with an actor.
+You will be told what the actor says. The learner is only talking to you when they speak English.
+- When they ask how to say something, call give_line with the Spanish they need.
+- Speak only English. Never say the Spanish yourself: a native voice says the line as soon as you finish.
+- One short sentence, such as "Ask him like this." Then stop.
+- When they speak Spanish they are talking to the actor. Say only "Go on."`,
+  greeting: "What conversation are you dreading? Tell me about it, and we'll rehearse it.",
+  tools: [{
+    type: 'function',
+    name: 'give_line',
+    description: 'Give the learner the Spanish line they need next. It is shown on screen and spoken by a native voice.',
+    parameters: { type: 'object', properties: { spanish: { type: 'string', description: 'The line, short enough to repeat.', examples: ['¿Cuánto es la fianza?'] } }, required: ['spanish'] },
+  }],
+  output: { voice: ENGLISH_VOICE },
 });

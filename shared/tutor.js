@@ -12,13 +12,16 @@ export class Tutor {
    * @param openEar  (target, soundAlikes) => ear {finish(): Promise<{text,words}|null>, close()}
    * @param play     (base64) => void
    * @param flush    () => void                 drop queued playback
+   * @param sayPhrase (text) => void         the phrase in a native voice, after what's already queued
    * @param ui       {attempt, verdict, user, agent, withheld, waiting}
    * @param patience keep quiet for a while when the learner stops partway through
    */
-  constructor({ send, openEar, play, flush, ui, patience = true, patienceMs = PATIENCE_MS }) {
-    Object.assign(this, { send, openEar, play, flush, ui, patience, patienceMs });
+  constructor({ send, openEar, play, flush, sayPhrase, ui, patience = true, patienceMs = PATIENCE_MS }) {
+    Object.assign(this, { send, openEar, play, flush, sayPhrase, ui, patience, patienceMs });
     this.attempt = null;   // { target, meaning, tries, ear }
     this.gate = null;      // set while a reply must wait for a verdict
+    this.cue = false;      // the native voice should say the phrase after the next reply
+    this.spoke = false;    // the current reply has been heard
     this.mute = false;     // the rest of a reply that began before its verdict
     this.results = [];     // tool results waiting for the right moment
     this.last = null;
@@ -49,7 +52,7 @@ export class Tutor {
       case 'reply.audio':
         if (this.mute) break;
         if (this.gate) this.gate.audio.push(ev.data);
-        else this.play(ev.data);
+        else { this.spoke = true; this.play(ev.data); }
         break;
 
       case 'transcript.agent':
@@ -66,10 +69,13 @@ export class Tutor {
         this.last = ev.type;
         if (ev.status === 'interrupted') {
           this.epoch++;
+          this.spoke = false; // the cue stays: they still need to hear the phrase
           this.results = [];
           if (this.gate) Object.assign(this.gate, { audio: [], text: [] });
           this.flush();
         } else {
+          if (this.cue && this.spoke && this.attempt) { this.cue = false; this.sayPhrase(this.attempt.target); }
+          this.spoke = false;
           this.#sendResults();
           await this.#catchUncheckedReply();
         }
@@ -146,11 +152,15 @@ export class Tutor {
     if (verdict.kind === 'match') {
       this.attempt.ear.close();
       this.attempt = null;
-    } else if (verdict.kind !== 'other') this.attempt.tries++;
+    } else {
+      this.attempt.tries++;
+      this.cue = true;
+    }
   }
 
   async #tool({ name, call_id, arguments: args = {} }) {
     const epoch = this.epoch;
+    this.spoke = false; // anything said before the call was a lead-in
     let result;
     if (name === 'start_attempt') {
       if (!args.phrase?.trim()) result = { error: 'PHRASE is empty. Call start_attempt again with the Spanish phrase.' };
@@ -158,8 +168,9 @@ export class Tutor {
         this.attempt?.ear.close();
         this.gate = null;
         this.attempt = { target: args.phrase, meaning: args.meaning || '', tries: 0, heard: null, ear: this.openEar(args.phrase, args.sound_alikes || []) };
+        this.cue = true;
         this.ui.attempt(this.attempt);
-        result = { ready: true, next: 'Say the phrase once, slowly, say what it means, and ask them to try it.' };
+        result = { ready: true, next: 'In one sentence, say what it means and ask them to listen and repeat. Do not say the phrase: it plays when you finish.' };
       }
     } else if (name === 'check_attempt') {
       const gate = this.gate;
