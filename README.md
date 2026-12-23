@@ -105,7 +105,10 @@ second is offline, the answer is "unsure". The same slip twice becomes a firm co
 | Wrong words | Wrong words | Not yet, and it says which word |
 | Wrong words | Right words | Unsure: "I may have heard...", then one more go |
 | Only the start | Only the start | Unfinished, so take your time |
+| Right words, confident | A hum where a short word goes ("um" for "un") | Match |
 | Anything else | | Unsure, so one more go |
+
+Fillers and restarts ("quiero un... un vaso") count as hesitation, not mistakes.
 
 **Unchecked praise never plays.** If the model answers an attempt without calling `check_attempt`, that reply is
 dropped and it is told to answer again using the verdict.
@@ -113,6 +116,10 @@ dropped and it is told to answer again using the verdict.
 **Be patient only when the phrase is unfinished.** Raising `max_silence` delays *every* reply by that amount. We know
 the phrase, so we know when someone has stopped partway. Only then does the code raise the limit, to 6 seconds, and
 join the pieces. The cost: after the first long pause, the API's adaptive pacing is off for the rest of the session.
+
+With "Take your time" off, the pieces are still joined, and the tutor's own reply takes a few seconds to arrive. So a
+3-second pause gives the same result either way. In live runs with a synthetic voice, a 5-second pause was talked over
+with it off, and waited for with it on.
 
 ## Limits
 

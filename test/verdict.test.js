@@ -19,6 +19,13 @@ test('compare', () => {
     [T, 'okay um dónde está la biblioteca', 'match'],
     ['Quiero agua', 'No quiero agua', 'extra'],
     ['Quiero agua', 'quiero quiero agua', 'match'],
+    ['Quiero un vaso de agua', 'Quiero un. Un vaso de agua.', 'match'], // restarting after a pause
+    ['Quiero un vaso de agua', 'quiero, eh, un vaso, um, un vaso de agua', 'match'],
+    ['Quiero un vaso de agua', 'quiero una una vaso de agua', 'mismatch'],
+    ['Quiero un vaso de agua', 'quiero una un vaso de agua', 'mismatch'],
+    ['Es muy muy grande', 'es muy muy grande', 'match'],
+    ['Es muy muy grande', 'es muy grande', 'mismatch'],
+    ['Quiero este', 'quiero este', 'match'],
     ['dos cafés', '2 cafés', 'match'],
     ['Tengo un año', 'Tengo un ano', 'mismatch'],
     ['El problema es grande', 'La problema es grande', 'mismatch'],
@@ -41,6 +48,22 @@ test('praise needs both ears and confidence', () => {
     const v = judge({ target: T, primary, ear: second });
     assert.deepEqual([v.kind, v.reason], [kind, reason], `${primary} / ${second?.text}`);
   }
+});
+
+test('a self-correction is described as an extra word, not a swap', () => {
+  const { slots } = compare('Quiero un vaso de agua', 'Quiero una. Un vaso de agua.');
+  assert.deepEqual(slots.filter((s) => s.status !== 'ok').map((s) => [s.status, s.heard]), [['extra', 'una']]);
+});
+
+test('a short word heard as a hum is not a mistake, and not proof either', () => {
+  const W = 'Quiero un vaso de agua', hum = 'Quiero. Um. Vaso. De agua.', omitted = 'Quiero vaso de agua';
+  for (const [primary, second, kind] of [
+    [hum, W, 'match'], // the second ear heard the word clearly
+    [W, hum, 'unsure'], [hum, hum, 'unsure'],
+    [omitted, W, 'unsure'], [omitted, omitted, 'mismatch'],
+    [hum, 'Quiero una vaso de agua', 'mismatch'],
+  ]) assert.equal(judge({ target: W, primary, ear: ear(second) }).kind, kind, `${primary} / ${second}`);
+  assert.equal(judge({ target: W, primary: hum, ear: ear(W, 0.2) }).kind, 'unsure');
 });
 
 test('asking about a one-word phrase is not an attempt at it', () => {

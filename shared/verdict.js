@@ -24,15 +24,33 @@ export function likeness(a, b) {
 }
 
 /**
+ * What's left once hesitation is taken out: "quiero, um, un... un vaso" is "quiero un vaso". Fillers go,
+ * and so does the first copy of anything said twice in a row, unless the phrase itself has it.
+ */
+function steady(heard, T) {
+  const H = heard.map((w, at) => ({ w, at })).filter(({ w }) => T.includes(w) || !FILLERS.has(w));
+  const same = (list, i, n) => i + 2 * n <= list.length && list.slice(i, i + n).join(' ') === list.slice(i + n, i + 2 * n).join(' ');
+  for (let n = 4; n > 0; n--)
+    for (let i = 0; i + 2 * n <= H.length;) {
+      const run = H.slice(i, i + n).map((x) => x.w).join(' ');
+      const wanted = T.some((_, k) => same(T, k, n) && T.slice(k, k + n).join(' ') === run);
+      if (!wanted && same(H.map((x) => x.w), i, n)) H.splice(i, n);
+      else i++;
+    }
+  return H;
+}
+
+/**
  * Line up what was heard against the target. Words before and after the phrase are set aside
  * first, so "um, okay... quiero agua" can still match "quiero agua".
  */
 export function compare(target, heard) {
-  const T = tokens(target), H = tokens(heard);
+  const T = tokens(target), said = tokens(heard), kept = steady(said, T), H = kept.map((x) => x.w);
   if (!H.length || !T.length) return { status: 'empty', slots: T.map((e) => ({ expected: e, heard: null, status: 'missing' })), okRatio: 0, aside: [] };
 
   // Similar words cost a little less, so "una" lines up with "un" and not with "agua".
-  const cost = (a, b) => (a === b ? 0 : plain(a) === plain(b) ? 0.1 : 1 - 0.3 * likeness(a, b));
+  const alike = (a, b) => likeness(a, b) >= 0.5;
+  const cost = (a, b) => (a === b ? 0 : plain(a) === plain(b) ? 0.1 : alike(a, b) ? 1 - 0.3 * likeness(a, b) : 1);
   // D[i][j]: cheapest way to cover the first i target words, ending at heard word j.
   const D = Array.from({ length: T.length + 1 }, (_, i) => Array.from({ length: H.length + 1 }, () => i));
   for (let i = 1; i <= T.length; i++)
@@ -46,16 +64,17 @@ export function compare(target, heard) {
   const slots = [];
   let i = T.length, j = end;
   while (i > 0) {
-    if (j > 0 && near(D[i][j], D[i - 1][j - 1] + cost(T[i - 1], H[j - 1]))) {
+    // On a tie, "quiero una un vaso" has an extra "una". It isn't "una" in place of "quiero".
+    const extra = j > 0 && !alike(T[i - 1], H[j - 1]) && near(D[i][j], D[i][j - 1] + 1);
+    if (j > 0 && !extra && near(D[i][j], D[i - 1][j - 1] + cost(T[i - 1], H[j - 1]))) {
       const c = cost(T[i - 1], H[j - 1]);
-      slots.unshift({ expected: T[i - 1], heard: H[j - 1], status: c === 0 ? 'ok' : c <= 0.1 ? 'accent' : 'wrong', at: j - 1 });
+      slots.unshift({ expected: T[i - 1], heard: H[j - 1], status: c === 0 ? 'ok' : c <= 0.1 ? 'accent' : 'wrong', at: kept[j - 1].at });
       i--; j--;
-    } else if (near(D[i][j], D[i - 1][j] + 1)) {
+    } else if (!extra && near(D[i][j], D[i - 1][j] + 1)) {
       slots.unshift({ expected: T[i - 1], heard: null, status: 'missing' });
       i--;
     } else {
-      // Fillers in the middle of a phrase are hesitation, not mistakes.
-      if (!FILLERS.has(H[j - 1])) slots.unshift({ expected: null, heard: H[j - 1], status: 'extra', at: j - 1 });
+      slots.unshift({ expected: null, heard: H[j - 1], status: 'extra', at: kept[j - 1].at });
       j--;
     }
   }
@@ -80,7 +99,12 @@ export function compare(target, heard) {
   else if (!harmless(before) || !harmless(after)) status = 'extra'; // e.g. "no quiero agua"
   else if (has('accent')) status = 'accent'; // e.g. hablo / habló: a spelling slip or a real one
 
-  return { status, unfinished, slots, okRatio: slots.filter((s) => s.status === 'ok').length / T.length, aside: [...before, ...after] };
+  // A short word can come back as a hum: "un" as "um". Then we can't say it was missing.
+  const hums = said.filter((w) => FILLERS.has(w));
+  const hummed = status === 'mismatch' && slots.every((s) => s.status === 'ok'
+    || (s.status === 'missing' && hums.some((h) => likeness(h, s.expected) >= 0.5)));
+
+  return { status, unfinished, hummed, slots, okRatio: slots.filter((s) => s.status === 'ok').length / T.length, aside: [...before, ...after] };
 }
 
 /** Lowest confidence across the words that make up the phrase, or null if unknown. */
@@ -116,13 +140,14 @@ export function judge({ target, primary, ear, heardBefore = null, minConfidence 
 
   if (e.status === 'empty') return out('unsure', 'second_ear_heard_nothing');
   if (e.status === 'partial') return p.status === 'match' ? say('unsure', 'ears_disagree') : say('incomplete', 'stopped_early');
+  if (e.hummed) return say('unsure', 'heard_a_hum');
   if (e.status === 'mismatch') {
     if (p.status !== 'match') return say('mismatch', 'different_words');
     return heardBefore && tokens(heardBefore).join(' ') === tokens(ear.text).join(' ') ? say('mismatch', 'heard_twice') : say('unsure', 'ears_disagree');
   }
   if (e.status === 'extra') return say('unsure', 'extra_words');
   if (e.status === 'accent') return say('unsure', 'accent_mark_differs');
-  if (p.status !== 'match') return say('unsure', 'ears_disagree');
+  if (p.status !== 'match' && !p.hummed) return say('unsure', 'ears_disagree');
   const conf = phraseConfidence(e.slots, ear.words);
   if (conf != null && conf < minConfidence) return say('unsure', 'low_confidence');
   return say('match', 'both_ears_agree');
